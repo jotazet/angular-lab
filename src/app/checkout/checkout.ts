@@ -12,7 +12,10 @@ import { Users } from '../services/users';
   template: `
     <form class="simple-form" [formGroup]="form" (ngSubmit)="submit()">
       <h1>Zamówienie</h1>
-      <p>Kwota do zapłaty: <strong>{{ cart.total() | number: '1.2-2' }} zł</strong></p>
+      <p>
+        Kwota do zapłaty:
+        <strong>{{ cart.total() | number: '1.2-2' }} zł</strong>
+      </p>
 
       <label>Imię * <input formControlName="firstName" autocomplete="given-name" /></label>
       <label>Nazwisko * <input formControlName="lastName" autocomplete="family-name" /></label>
@@ -40,7 +43,9 @@ import { Users } from '../services/users';
       }
 
       <!-- niepoprawny formularz nie może zostać wysłany -->
-      <button type="submit" [disabled]="form.invalid">Zamawiam</button>
+      <button type="submit" [disabled]="form.invalid || sending()">
+        {{ sending() ? 'Wysyłanie…' : 'Zamawiam' }}
+      </button>
     </form>
   `,
 })
@@ -51,6 +56,7 @@ export class Checkout {
   private readonly router = inject(Router);
 
   readonly error = signal('');
+  readonly sending = signal(false);
 
   readonly form = inject(FormBuilder).nonNullable.group({
     firstName: [this.users.currentUser()?.name ?? '', Validators.required],
@@ -72,17 +78,29 @@ export class Checkout {
       return;
     }
 
-    const id = this.orders.create({
-      userId: this.users.currentUser()!.id,
-      restaurantId: restaurant.id,
-      restaurantName: restaurant.name,
-      items: this.cart.items(),
-      itemsTotal: this.cart.itemsTotal(),
-      deliveryFee: this.cart.deliveryFee(),
-      total: this.cart.total(),
-      customer: this.form.getRawValue(),
-    });
-    this.cart.clear();
-    this.router.navigate(['/orders', id]);
+    this.error.set('');
+    this.sending.set(true);
+    // POST /orders — to akcja po kliknięciu, więc subscribe
+    this.orders
+      .create({
+        userId: this.users.currentUser()!.id,
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name,
+        items: this.cart.items(),
+        itemsTotal: this.cart.itemsTotal(),
+        deliveryFee: this.cart.deliveryFee(),
+        total: this.cart.total(),
+        customer: this.form.getRawValue(),
+      })
+      .subscribe({
+        next: (order) => {
+          this.cart.clear();
+          this.router.navigate(['/orders', order.id]);
+        },
+        error: () => {
+          this.sending.set(false);
+          this.error.set('Nie udało się wysłać zamówienia. Spróbuj ponownie.');
+        },
+      });
   }
 }

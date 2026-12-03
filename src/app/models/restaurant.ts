@@ -1,13 +1,3 @@
-export interface MenuItem {
-  id: number;
-  category: string;
-  name: string;
-  description: string;
-  price: number;
-  imageUrl: string;
-  isAvailable: boolean;
-}
-
 export interface Restaurant {
   id: number;
   name: string;
@@ -21,5 +11,29 @@ export interface Restaurant {
   minimumOrderValue: number;
   isActive: boolean;
   address: string;
-  menu: MenuItem[];
+}
+
+// GET /restaurants/:id/menus
+export interface Menu {
+  id: number;
+  restaurantId: number;
+  name: string;
+}
+
+// GET /menus/:id/categories
+export interface Category {
+  id: number;
+  menuId: number;
+  name: string;
+}
+
+// GET /categories/:id/products
+export interface Product {
+  id: number;
+  categoryId: number;
+  name: string;
+  description: string;
+  price: number;
+  imageUrl: string;
+  isAvailable: boolean;
 }

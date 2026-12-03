@@ -1,34 +1,20 @@
 <main class="menu-page">
-    @if (restaurant(); as restaurant) {
-        <a class="back" [routerLink]="['/restaurant', restaurant.id]">← Wróć do restauracji</a>
+    <a class="back" [routerLink]="['/restaurant', id()]">← Wróć do restauracji</a>
 
-        <h1>{{ restaurant.name }}</h1>
-
-        @for (category of categories(); track category.name) {
-            <section>
-                <h2>{{ category.name }}</h2>
-
-                <ul class="products">
-                    @for (product of category.products; track product.id) {
-                        <li>
-                            <a
-                                class="product"
-                                [class.unavailable]="!product.isAvailable"
-                                [routerLink]="['/restaurant', restaurant.id, 'menu', product.id]"
-                            >
-                                <span class="name">{{ product.name }}</span>
-                                @if (!product.isAvailable) {
-                                    <span class="badge">Niedostępny</span>
-                                }
-                                <span class="price">{{ product.price }} zł</span>
-                            </a>
-                        </li>
-                    }
-                </ul>
-            </section>
+    <app-load-state [resource]="restaurant">
+        @if (restaurant.hasValue()) {
+            <h1>{{ restaurant.value().name }}</h1>
         }
-    } @else {
-        <a class="back" routerLink="/restaurants">← Wróć do listy</a>
-        <p>Nie znaleziono restauracji.</p>
-    }
+
+        <app-load-state [resource]="menus" [empty]="menus.hasValue() && menus.value().length === 0" emptyText="Restauracja nie ma menu.">
+            <app-load-state [resource]="categories" [empty]="categories.hasValue() && categories.value().length === 0" emptyText="Menu jest puste.">
+                @for (category of categories.hasValue() ? categories.value() : []; track category.id) {
+                    <section>
+                        <h2>{{ category.name }}</h2>
+                        <app-category-products [categoryId]="category.id" [restaurantId]="+id()" />
+                    </section>
+                }
+            </app-load-state>
+        </app-load-state>
+    </app-load-state>
 </main>

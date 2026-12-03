@@ -2,18 +2,19 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Restaurant } from '../../models/restaurant';
 import { Restaurants } from '../../services/restaurants';
+import { LoadState } from '../../shared/load-state';
 
 type SortColumn = 'name' | 'cuisine' | 'rating';
 
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, LoadState],
   selector: 'app-admin-restaurant-list',
   styleUrl: './restaurant-list.scss',
   templateUrl: './restaurant-list.html',
 })
 export class AdminRestaurantList {
   private readonly restaurantsService = inject(Restaurants);
-  private readonly restaurants = this.restaurantsService.getAll();
+  readonly restaurants = this.restaurantsService.list();
 
   readonly phrase = signal('');
   readonly status = signal<'' | 'active' | 'inactive'>('');
@@ -24,7 +25,8 @@ export class AdminRestaurantList {
     const phrase = this.phrase().trim().toLowerCase();
     const status = this.status();
 
-    const filtered = this.restaurants().filter((restaurant) => {
+    const list = this.restaurants.hasValue() ? this.restaurants.value() : [];
+    const filtered = list.filter((restaurant) => {
       const matchesPhrase = restaurant.name.toLowerCase().includes(phrase);
       const matchesStatus =
         status === '' || (status === 'active' ? restaurant.isActive : !restaurant.isActive);
@@ -68,7 +70,7 @@ export class AdminRestaurantList {
 
   deactivate(restaurant: Restaurant): void {
     if (confirm(`Czy na pewno dezaktywować restaurację "${restaurant.name}"?`)) {
-      this.restaurantsService.deactivate(restaurant.id);
+      this.restaurantsService.deactivate(restaurant.id).subscribe(() => this.restaurants.reload());
     }
   }
 }

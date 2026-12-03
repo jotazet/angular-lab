@@ -3,10 +3,11 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Orders } from '../../services/orders';
 import { ORDER_STATUSES } from '../../models/order';
+import { LoadState } from '../../shared/load-state';
 
 // FR-04 / FR-05: admin widzi wszystkie zamówienia i filtruje po statusie
 @Component({
-  imports: [RouterLink, DatePipe, DecimalPipe],
+  imports: [RouterLink, DatePipe, DecimalPipe, LoadState],
   selector: 'app-admin-order-list',
   styleUrl: '../user-list/user-list.scss',
   template: `
@@ -22,6 +23,7 @@ import { ORDER_STATUSES } from '../../models/order';
       </select>
     </label>
 
+    <app-load-state [resource]="orders" [empty]="filteredOrders().length === 0" emptyText="Brak zamówień.">
     <table>
       <thead>
         <tr><th>Nr</th><th>Data</th><th>Klient</th><th>Restauracja</th><th>Kwota</th><th>Status</th><th></th></tr>
@@ -37,22 +39,19 @@ import { ORDER_STATUSES } from '../../models/order';
             <td>{{ order.status }}</td>
             <td><a [routerLink]="[order.id]">Szczegóły</a></td>
           </tr>
-        } @empty {
-          <tr><td colspan="7">Brak zamówień.</td></tr>
         }
       </tbody>
     </table>
+    </app-load-state>
   `,
 })
 export class AdminOrderList {
-  private readonly orders = inject(Orders).getAll();
+  readonly orders = inject(Orders).all();
 
   readonly statuses = ORDER_STATUSES;
   readonly filter = signal('');
 
   readonly filteredOrders = computed(() =>
-    this.orders()
-      .filter((order) => this.filter() === '' || order.status === this.filter())
-      .reverse(),
+    (this.orders.hasValue() ? this.orders.value() : []).filter((order) => this.filter() === '' || order.status === this.filter()),
   );
 }

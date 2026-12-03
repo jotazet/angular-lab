@@ -1,37 +1,35 @@
-import { Service, signal } from '@angular/core';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { Service, inject } from '@angular/core';
+import { API_URL } from '../api';
 import { Order, OrderStatus } from '../models/order';
-
-const ORDERS_KEY = 'orders';
 
 @Service()
 export class Orders {
-  private readonly orders = signal<Order[]>(JSON.parse(localStorage.getItem(ORDERS_KEY) ?? '[]'));
+  private readonly http = inject(HttpClient);
+  private readonly url = `${API_URL}/orders`;
 
-  getAll() {
-    return this.orders.asReadonly();
+  // admin: wszystkie zamówienia, najnowsze pierwsze
+  all() {
+    return httpResource<Order[]>(() => `${this.url}?_sort=createdAt&_order=desc`, { defaultValue: [] });
   }
 
-  getById(id: number) {
-    return this.orders().find((order) => order.id === id);
+  // klient: tylko jego zamówienia
+  byUser(userId: () => number) {
+    return httpResource<Order[]>(() => `${this.url}?userId=${userId()}&_sort=createdAt&_order=desc`, {
+      defaultValue: [],
+    });
   }
 
-  getByUser(userId: number) {
-    return this.orders().filter((order) => order.userId === userId);
+  details(id: () => number) {
+    return httpResource<Order>(() => `${this.url}/${id()}`);
   }
 
-  // zwraca id nowego zamówienia
-  create(order: Omit<Order, 'id' | 'status' | 'createdAt'>): number {
-    const id = Math.max(0, ...this.orders().map((o) => o.id)) + 1;
-    this.save([...this.orders(), { ...order, id, status: 'Nowe', createdAt: Date.now() }]);
-    return id;
+  // POST /orders — json-server sam nadaje id
+  create(order: Omit<Order, 'id' | 'status' | 'createdAt'>) {
+    return this.http.post<Order>(this.url, { ...order, status: 'Nowe', createdAt: Date.now() });
   }
 
-  changeStatus(id: number, status: OrderStatus): void {
-    this.save(this.orders().map((order) => (order.id === id ? { ...order, status } : order)));
-  }
-
-  private save(orders: Order[]): void {
-    this.orders.set(orders);
-    localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+  changeStatus(id: number, status: OrderStatus) {
+    return this.http.patch<Order>(`${this.url}/${id}`, { status });
   }
 }

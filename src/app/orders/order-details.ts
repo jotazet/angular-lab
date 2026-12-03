@@ -3,13 +3,15 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Orders } from '../services/orders';
 import { Users } from '../services/users';
 import { ORDER_STATUSES, OrderStatus } from '../models/order';
+import { LoadState } from '../shared/load-state';
 
 // FR-02 / FR-06 / FR-07: szczegóły zamówienia — używane przez klienta i admina (admin może zmienić status)
 @Component({
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, LoadState],
   selector: 'app-order-details',
   styleUrl: '../admin/user-list/user-list.scss',
   template: `
+    <app-load-state [resource]="orderResource">
     @if (order(); as order) {
       <h1>Zamówienie nr {{ order.id }}</h1>
       <p>Data: {{ order.createdAt | date: 'dd.MM.yyyy HH:mm' }}</p>
@@ -55,6 +57,7 @@ import { ORDER_STATUSES, OrderStatus } from '../models/order';
     } @else {
       <p>Nie znaleziono zamówienia.</p>
     }
+    </app-load-state>
   `,
 })
 export class OrderDetails {
@@ -66,13 +69,17 @@ export class OrderDetails {
   readonly isAdmin = computed(() => this.users.currentUser()?.role === 'admin');
 
   // klient widzi tylko swoje zamówienia, admin — wszystkie
+  // GET /orders/:id
+  readonly orderResource = this.orders.details(() => Number(this.id()));
+
+  // klient widzi tylko swoje zamówienia, admin — wszystkie
   readonly order = computed(() => {
-    this.orders.getAll()();
-    const order = this.orders.getById(Number(this.id()));
+    const order = this.orderResource.hasValue() ? this.orderResource.value() : undefined;
     return order && (this.isAdmin() || order.userId === this.users.currentUser()?.id) ? order : undefined;
   });
 
+  // PATCH /orders/:id, potem ponowne pobranie szczegółów
   changeStatus(id: number, status: OrderStatus): void {
-    this.orders.changeStatus(id, status);
+    this.orders.changeStatus(id, status).subscribe(() => this.orderResource.reload());
   }
 }

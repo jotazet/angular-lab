@@ -1,56 +1,68 @@
-import { Service, signal } from '@angular/core';
-import data from '../../../public/restaurants.json';
-import { Restaurant } from '../models/restaurant';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { Service, inject } from '@angular/core';
+import { API_URL } from '../api';
+import { Category, Menu, Product, Restaurant } from '../models/restaurant';
 
-// dane z formularza admina (bez id, ratingu i menu — tych admin nie edytuje)
-export type RestaurantFormData = Omit<Restaurant, 'id' | 'rating' | 'menu'>;
+// dane z formularza admina (bez id i ratingu — tych admin nie edytuje)
+export type RestaurantFormData = Omit<Restaurant, 'id' | 'rating'>;
 
-const RESTAURANTS_KEY = 'restaurants';
-
+// odczyt: metody zwracają httpResource — wołamy je w polu komponentu (kontekst wstrzykiwania)
+// zapis: HttpClient zwraca Observable — subskrybujemy w obsłudze kliknięcia
 @Service()
 export class Restaurants {
-  // najpierw dane z localStorage; jeśli ich nie ma — dane startowe z pliku JSON
-  private data = signal<Restaurant[]>(this.loadFromLocalStorage() ?? (data as Restaurant[]));
+  private readonly http = inject(HttpClient);
+  private readonly url = `${API_URL}/restaurants`;
 
-  getAll() {
-    return this.data;
+  // GET /restaurants
+  list() {
+    return httpResource<Restaurant[]>(() => this.url, { defaultValue: [] });
   }
 
-  getById(id: number) {
-    return this.data().find((restaurant) => restaurant.id === id);
+  // GET /restaurants/:id — zmiana id = nowe zapytanie
+  details(id: () => number) {
+    return httpResource<Restaurant>(() => `${this.url}/${id()}`);
   }
 
-  getProduct(restaurantId: number, productId: number) {
-    return this.getById(restaurantId)?.menu.find((product) => product.id === productId);
+  // GET /restaurants/:id/menus
+  menus(restaurantId: () => number) {
+    return httpResource<Menu[]>(() => `${this.url}/${restaurantId()}/menus`, { defaultValue: [] });
+  }
+
+  // GET /menus/:id/categories — undefined = menu jeszcze nieznane, nie wysyłamy zapytania
+  categories(menuId: () => number | undefined) {
+    return httpResource<Category[]>(
+      () => {
+        const id = menuId();
+        return id === undefined ? undefined : `${API_URL}/menus/${id}/categories`;
+      },
+      { defaultValue: [] },
+    );
+  }
+
+  // GET /categories/:id/products
+  products(categoryId: () => number) {
+    return httpResource<Product[]>(() => `${API_URL}/categories/${categoryId()}/products`, { defaultValue: [] });
+  }
+
+  // GET /products/:id
+  product(id: () => number) {
+    return httpResource<Product>(() => `${API_URL}/products/${id()}`);
+  }
+
+  getOne(id: number) {
+    return this.http.get<Restaurant>(`${this.url}/${id}`);
   }
 
   create(formData: RestaurantFormData) {
-    // nowe id = największe istniejące id + 1
-    const newId = Math.max(0, ...this.data().map((restaurant) => restaurant.id)) + 1;
-    const newRestaurant: Restaurant = { ...formData, id: newId, rating: 0, menu: [] };
-    this.save((restaurants) => [...restaurants, newRestaurant]);
+    return this.http.post<Restaurant>(this.url, { ...formData, rating: 0 });
   }
 
   update(id: number, formData: RestaurantFormData) {
-    this.save((restaurants) =>
-      restaurants.map((restaurant) => (restaurant.id === id ? { ...restaurant, ...formData } : restaurant)),
-    );
+    return this.http.patch<Restaurant>(`${this.url}/${id}`, formData);
   }
 
   // dezaktywacja nie usuwa restauracji, tylko zmienia isActive na false
   deactivate(id: number) {
-    this.save((restaurants) =>
-      restaurants.map((restaurant) => (restaurant.id === id ? { ...restaurant, isActive: false } : restaurant)),
-    );
-  }
-
-  // zapisuje zmienioną listę w signalu i w localStorage
-  private save(change: (restaurants: Restaurant[]) => Restaurant[]): void {
-    this.data.update(change);
-    localStorage.setItem(RESTAURANTS_KEY, JSON.stringify(this.data()));
-  }
-
-  private loadFromLocalStorage(): Restaurant[] | null {
-    return JSON.parse(localStorage.getItem(RESTAURANTS_KEY) ?? 'null');
+    return this.http.patch<Restaurant>(`${this.url}/${id}`, { isActive: false });
   }
 }

@@ -1,25 +1,24 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Orders } from '../services/orders';
 import { Users } from '../services/users';
+import { LoadState } from '../shared/load-state';
 
 // FR-01: klient widzi listę SWOICH zamówień
 @Component({
-  imports: [RouterLink, DatePipe, DecimalPipe],
+  imports: [RouterLink, DatePipe, DecimalPipe, LoadState],
   selector: 'app-order-list',
   styleUrl: '../admin/user-list/user-list.scss',
   template: `
     <h1>Moje zamówienia</h1>
-    @if (myOrders().length === 0) {
-      <p>Nie masz jeszcze zamówień.</p>
-    } @else {
+    <app-load-state [resource]="myOrders" [empty]="myOrders.hasValue() && myOrders.value().length === 0" emptyText="Nie masz jeszcze zamówień.">
       <table>
         <thead>
           <tr><th>Nr</th><th>Data</th><th>Restauracja</th><th>Kwota</th><th>Status</th><th></th></tr>
         </thead>
         <tbody>
-          @for (order of myOrders(); track order.id) {
+          @for (order of myOrders.hasValue() ? myOrders.value() : []; track order.id) {
             <tr>
               <td>{{ order.id }}</td>
               <td>{{ order.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
@@ -31,15 +30,12 @@ import { Users } from '../services/users';
           }
         </tbody>
       </table>
-    }
+    </app-load-state>
   `,
 })
 export class OrderList {
-  private readonly orders = inject(Orders);
   private readonly users = inject(Users);
 
-  readonly myOrders = computed(() => {
-    this.orders.getAll()(); // odświeżanie po zmianie zamówień
-    return this.orders.getByUser(this.users.currentUser()?.id ?? -1).reverse();
-  });
+  // GET /orders?userId=… — sortuje serwer (najnowsze pierwsze)
+  readonly myOrders = inject(Orders).byUser(() => this.users.currentUser()?.id ?? -1);
 }

@@ -1,25 +1,29 @@
-import { Service, computed, inject, signal } from '@angular/core';
-import { MenuItem } from '../models/restaurant';
+import { Service, computed, signal } from '@angular/core';
+import { Product, Restaurant } from '../models/restaurant';
 import { CartItem } from '../models/order';
-import { Restaurants } from './restaurants';
 
 const CART_KEY = 'cart';
 
+// kopia danych restauracji z chwili dodania produktu — koszyk nie musi pytać API
+interface CartRestaurant {
+  id: number;
+  name: string;
+  deliveryFee: number;
+}
+
 interface CartData {
-  restaurantId: number | null;
+  restaurant: CartRestaurant | null;
   items: CartItem[];
 }
 
+const EMPTY_CART: CartData = { restaurant: null, items: [] };
+
 @Service()
 export class Cart {
-  private readonly restaurants = inject(Restaurants);
   private readonly data = signal<CartData>(this.load());
 
   readonly items = computed(() => this.data().items);
-  readonly restaurant = computed(() => {
-    const id = this.data().restaurantId;
-    return id === null ? undefined : this.restaurants.getById(id);
-  });
+  readonly restaurant = computed(() => this.data().restaurant);
 
   // FR-04: podsumowanie
   readonly itemsTotal = computed(() => this.items().reduce((sum, item) => sum + item.price * item.quantity, 0));
@@ -28,9 +32,9 @@ export class Cart {
   readonly count = computed(() => this.items().reduce((sum, item) => sum + item.quantity, 0));
 
   // FR-01 + FR-05: zwraca false, jeśli użytkownik anulował dodawanie
-  add(restaurantId: number, product: MenuItem): boolean {
+  add(restaurant: Restaurant, product: Product): boolean {
     const current = this.data();
-    if (current.items.length > 0 && current.restaurantId !== restaurantId) {
+    if (current.items.length > 0 && current.restaurant?.id !== restaurant.id) {
       const replace = confirm(
         'Koszyk zawiera produkty z innej restauracji.\n\n' +
           'OK — anuluj bieżące zamówienie i dodaj nowy produkt\n' +
@@ -47,7 +51,7 @@ export class Cart {
       this.setQuantity(product.id, existing.quantity + 1);
     } else {
       this.save({
-        restaurantId,
+        restaurant: { id: restaurant.id, name: restaurant.name, deliveryFee: restaurant.deliveryFee },
         items: [...this.data().items, { productId: product.id, name: product.name, price: product.price, quantity: 1 }],
       });
     }
@@ -69,15 +73,11 @@ export class Cart {
   // FR-03: usuwanie
   remove(productId: number): void {
     const items = this.data().items.filter((item) => item.productId !== productId);
-    this.save({ restaurantId: items.length > 0 ? this.data().restaurantId : null, items });
+    this.save({ restaurant: items.length > 0 ? this.data().restaurant : null, items });
   }
 
   clear(): void {
-    this.save({ restaurantId: null, items: [] });
-  }
-
-  restaurantId(): number | null {
-    return this.data().restaurantId;
+    this.save(EMPTY_CART);
   }
 
   private save(data: CartData): void {
@@ -85,7 +85,9 @@ export class Cart {
     localStorage.setItem(CART_KEY, JSON.stringify(data));
   }
 
+  // koszyk zapisany w starym formacie (sprzed API) traktujemy jak pusty
   private load(): CartData {
-    return JSON.parse(localStorage.getItem(CART_KEY) ?? 'null') ?? { restaurantId: null, items: [] };
+    const saved: Partial<CartData> | null = JSON.parse(localStorage.getItem(CART_KEY) ?? 'null');
+    return saved?.restaurant && saved.items ? (saved as CartData) : EMPTY_CART;
   }
 }

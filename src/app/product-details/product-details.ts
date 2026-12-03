@@ -1,10 +1,11 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Restaurants } from '../services/restaurants';
 import { Cart } from '../services/cart';
+import { LoadState } from '../shared/load-state';
 
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, LoadState],
   selector: 'app-product-details',
   styleUrl: './product-details.scss',
   templateUrl: './product-details.html',
@@ -17,16 +18,15 @@ export class ProductDetails {
   readonly id = input.required<string>();
   readonly productId = input.required<string>();
 
-  readonly product = computed(() =>
-    this.restaurantsService.getProduct(Number(this.id()), Number(this.productId())),
-  );
+  // GET /products/:id + GET /restaurants/:id (koszyk potrzebuje nazwy i kosztu dostawy)
+  readonly product = this.restaurantsService.product(() => Number(this.productId()));
+  readonly restaurant = this.restaurantsService.details(() => Number(this.id()));
 
   readonly added = signal(false);
 
   addToCart(): void {
-    const product = this.product();
-    if (product) {
-      this.added.set(this.cart.add(Number(this.id()), product));
+    if (this.product.hasValue() && this.restaurant.hasValue()) {
+      this.added.set(this.cart.add(this.restaurant.value(), this.product.value()));
     }
   }
 }

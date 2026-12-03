@@ -1,9 +1,11 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Restaurants } from '../services/restaurants';
+import { LoadState } from '../shared/load-state';
+import { CategoryProducts } from './category-products';
 
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, LoadState, CategoryProducts],
   selector: 'app-restaurant-menu',
   styleUrl: './restaurant-menu.scss',
   templateUrl: './restaurant-menu.html',
@@ -13,16 +15,10 @@ export class RestaurantMenu {
 
   readonly id = input.required<string>();
 
-  readonly restaurant = computed(() => this.restaurantsService.getById(Number(this.id())));
-
-  // [{ name: 'Burgers', products: [...] }, { name: 'Fries', products: [...] }, ...]
-  readonly categories = computed(() => {
-    const menu = this.restaurant()?.menu ?? [];
-    const names = [...new Set(menu.map((product) => product.category))];
-
-    return names.map((name) => ({
-      name,
-      products: menu.filter((product) => product.category === name),
-    }));
-  });
+  // restauracja → jej menu → kategorie menu (produkty pobiera każda kategoria osobno)
+  readonly restaurant = this.restaurantsService.details(() => Number(this.id()));
+  readonly menus = this.restaurantsService.menus(() => Number(this.id()));
+  readonly categories = this.restaurantsService.categories(() =>
+    this.menus.hasValue() ? this.menus.value()[0]?.id : undefined,
+  );
 }

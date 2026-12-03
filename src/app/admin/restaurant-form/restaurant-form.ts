@@ -36,10 +36,7 @@ export class AdminRestaurantForm implements OnInit {
   ngOnInit(): void {
     // w trybie edycji wypełniamy formularz danymi restauracji
     if (this.isEdit) {
-      const restaurant = this.restaurantsService.getById(Number(this.id()));
-      if (restaurant) {
-        this.form.patchValue(restaurant);
-      }
+      this.restaurantsService.getOne(Number(this.id())).subscribe((restaurant) => this.form.patchValue(restaurant));
     }
   }
 
@@ -56,11 +53,9 @@ export class AdminRestaurantForm implements OnInit {
     }
 
     const formData = this.form.getRawValue();
-    if (this.isEdit) {
-      this.restaurantsService.update(Number(this.id()), formData);
-    } else {
-      this.restaurantsService.create(formData);
-    }
-    this.router.navigate(['/admin/restaurants']);
+    const request = this.isEdit
+      ? this.restaurantsService.update(Number(this.id()), formData)
+      : this.restaurantsService.create(formData);
+    request.subscribe(() => this.router.navigate(['/admin/restaurants']));
   }
 }

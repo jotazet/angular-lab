@@ -13,7 +13,7 @@
 		Cuisine
 		<select [value]="filters().cuisine" (change)="updateCuisine($event)">
 			<option value="">All cuisines</option>
-			@for (cuisine of cuisines; track cuisine) {
+			@for (cuisine of cuisines(); track cuisine) {
 				<option [value]="cuisine">{{ cuisine }}</option>
 			}
 		</select>
@@ -40,10 +40,14 @@
 	<button type="button" (click)="resetFilters()">Wyczyść filtry</button>
 </form>
 
-<section class="list">
-	@for (restaurant of filteredRestaurants(); track restaurant.id) {
-		<app-restaurant-card [restaurant]="restaurant" />
-	} @empty {
-		<div class="no-restaurants">Nie znaleziono restauracji.</div>
-	}
-</section>
+<app-load-state
+	[resource]="restaurants"
+	[empty]="filteredRestaurants().length === 0"
+	emptyText="Nie znaleziono restauracji."
+>
+	<section class="list">
+		@for (restaurant of filteredRestaurants(); track restaurant.id) {
+			<app-restaurant-card [restaurant]="restaurant" />
+		}
+	</section>
+</app-load-state>

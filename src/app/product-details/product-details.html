@@ -1,7 +1,9 @@
 <main class="product-page">
     <a class="back" [routerLink]="['/restaurant', id(), 'menu']">← Wróć do menu</a>
 
-    @if (product(); as product) {
+    <app-load-state [resource]="product">
+    @if (product.hasValue()) {
+    @let product = this.product.value();
         <article class="product" [class.unavailable]="!product.isAvailable">
             <img class="image" [src]="product.imageUrl" [alt]="product.name">
 
@@ -15,7 +17,7 @@
                 <p class="status not-available">Niedostępny</p>
             }
 
-            <button type="button" [disabled]="!product.isAvailable" (click)="addToCart()">
+            <button type="button" [disabled]="!product.isAvailable || !restaurant.hasValue()" (click)="addToCart()">
                 Dodaj do koszyka
             </button>
 
@@ -25,7 +27,6 @@
                 }
             </p>
         </article>
-    } @else {
-        <p>Nie znaleziono produktu.</p>
     }
+    </app-load-state>
 </main>
